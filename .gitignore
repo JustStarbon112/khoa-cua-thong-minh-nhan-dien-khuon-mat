@@ -1,0 +1,14 @@
+# Firebase service account credentials and private environment settings
+*firebase-adminsdk-*.json
+serviceAccountKey.json
+.env
+.env.*
+!.env.example
+device_config.h
+
+# Python generated files
+__pycache__/
+*.py[cod]
+
+# Local runtime captures and logs
+log/canh_bao/

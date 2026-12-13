@@ -1,0 +1,18 @@
+{
+  "total": 38,
+  "events": {
+    "INVALID_PASSWORD": 13,
+    "ACCESS_PIN_CHANGED": 2,
+    "ACCESS_GRANTED": 11,
+    "THREE_FAILED_ATTEMPTS": 6,
+    "DOOR_UNLOCKED": 3,
+    "DOOR_LOCKED": 3
+  },
+  "results": {
+    "denied": 13,
+    "success": 8,
+    "granted": 11,
+    "blocked": 6
+  },
+  "three_failed_with_image": 1
+}

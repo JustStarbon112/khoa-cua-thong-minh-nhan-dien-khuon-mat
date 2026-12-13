@@ -1,0 +1,41 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    match /devices/{deviceId} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+
+    match /events/{eventId} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+
+    match /users/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow write: if false;
+    }
+
+    match /settings/{settingId} {
+      allow read, write: if false;
+    }
+
+    match /commands/{commandId} {
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly([
+          'device_id', 'camera', 'status', 'requested_by', 'requested_at'
+        ])
+        && request.resource.data.device_id == 'esp32s3'
+        && request.resource.data.camera is bool
+        && request.resource.data.status == 'pending'
+        && request.resource.data.requested_by == request.auth.uid
+        && request.resource.data.requested_at == request.time;
+      allow read: if signedIn() && resource.data.requested_by == request.auth.uid;
+      allow update, delete: if false;
+    }
+  }
+}

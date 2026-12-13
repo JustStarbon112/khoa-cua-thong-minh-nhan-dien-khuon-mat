@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart Door - Lịch sử hoạt động</title>
+<style>
+  :root { --bg:#faf8ff; --card:#fff; --text:#131b2e; --muted:#6b7280; --line:#e2e7ff;
+          --ok:#006c49; --bad:#af101e; --info:#224fbe; --pill:#eaedff; --hover:#f2f3ff; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:64px 0 0 64px; background:var(--bg); color:var(--text);
+         font:14px/1.5 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  .wrap { max-width:920px; margin:0 auto; padding:24px 20px; }
+  svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:2;
+        stroke-linecap:round; stroke-linejoin:round; flex:none; }
+  .topbar { position:fixed; top:0; left:0; right:0; height:64px; z-index:40; background:rgba(255,255,255,.92);
+            backdrop-filter:blur(16px); box-shadow:0 1px 8px rgba(0,0,0,.04); display:flex; align-items:center;
+            justify-content:space-between; padding:0 24px; }
+  .brand { display:flex; align-items:center; gap:12px; }
+  .logo { width:40px; height:40px; border-radius:12px; background:#4169d8; color:#fff;
+          display:flex; align-items:center; justify-content:center; box-shadow:0 1px 2px rgba(0,0,0,.08); }
+  .brand b { display:block; font-size:16px; line-height:1.1; }
+  .brand small { color:var(--muted); font-size:11px; font-weight:600; }
+  .right { display:flex; align-items:center; gap:14px; }
+  .pill { display:inline-flex; align-items:center; gap:7px; padding:6px 12px; border-radius:999px;
+          background:var(--hover); border:1px solid rgba(196,198,213,.35); font-size:13px; font-weight:500; }
+  .status-dot { width:9px; height:9px; border-radius:50%; background:#747685; display:inline-block; }
+  .status-dot.on { background:var(--ok); }
+  .status-dot.off { background:var(--bad); }
+  .lang-switch { display:inline-flex; padding:2px; border-radius:999px; background:var(--pill);
+                 border:1px solid rgba(196,198,213,.4); }
+  .lang-switch button { border:0; background:transparent; padding:4px 10px; border-radius:999px;
+                        font:inherit; font-size:12px; font-weight:500; color:var(--muted); cursor:pointer; }
+  .lang-switch button.on { background:#fff; color:var(--info); font-weight:600; box-shadow:0 1px 2px rgba(0,0,0,.06); }
+  .sep { width:1px; height:24px; background:rgba(196,198,213,.4); }
+  .user-wrap { position:relative; }
+  .user-btn { display:flex; align-items:center; gap:10px; border:0; background:transparent; padding:4px 6px;
+              border-radius:12px; cursor:pointer; text-align:left; font:inherit; color:inherit; }
+  .user-btn:hover { background:var(--hover); }
+  .avatar { width:34px; height:34px; border-radius:50%; background:var(--info); color:#fff;
+            display:flex; align-items:center; justify-content:center; flex:none; }
+  .avatar svg { width:18px; height:18px; }
+  .user-btn b { display:block; font-size:13px; line-height:1.2; }
+  .user-btn small { color:var(--muted); font-size:11px; }
+  .chev { width:16px; height:16px; color:var(--muted); }
+  .user-menu { position:absolute; right:0; top:calc(100% + 8px); width:256px; background:#fff;
+               border:1px solid rgba(196,198,213,.4); border-radius:16px; box-shadow:0 20px 45px rgba(0,0,0,.16);
+               padding:8px 0; z-index:50; }
+  .user-menu.hidden { display:none; }
+  .menu-head { display:flex; align-items:center; gap:10px; padding:8px 16px 10px; border-bottom:1px solid rgba(196,198,213,.3); }
+  .menu-head .meta { min-width:0; display:flex; flex-direction:column; }
+  .menu-head b { font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .menu-head small { font-size:12px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .role-badge { display:inline-block; margin-top:3px; padding:2px 8px; border-radius:999px; font-size:10px;
+                font-weight:600; background:#4169d8; color:#fff; width:max-content; }
+  .menu-links { padding:4px 0; }
+  .menu-links a, .menu-logout button { display:flex; align-items:center; gap:10px; width:100%; padding:8px 16px;
+                                       font:inherit; font-size:13px; color:var(--text); text-decoration:none;
+                                       border:0; background:transparent; cursor:pointer; text-align:left; }
+  .menu-links a:hover { background:var(--hover); }
+  .menu-links svg { width:18px; height:18px; color:var(--info); }
+  .menu-logout { border-top:1px solid rgba(196,198,213,.3); padding:4px 0 0; }
+  .menu-logout button { color:#e11d48; }
+  .menu-logout button:hover { background:#fff1f2; }
+  .menu-logout svg { width:18px; height:18px; color:#e11d48; }
+
+  .sidebar { position:fixed; top:64px; left:0; bottom:0; width:64px; background:#fff; z-index:30;
+             box-shadow:0 1px 8px rgba(0,0,0,.03); display:flex; flex-direction:column;
+             align-items:center; padding:16px 0; gap:8px; }
+  .sidebar a, .sidebar button { position:relative; width:48px; height:48px; border-radius:12px; display:flex;
+                                align-items:center; justify-content:center; color:#434653; text-decoration:none;
+                                border:0; background:transparent; cursor:pointer; transition:.15s; }
+  .sidebar a:hover { background:var(--hover); color:var(--text); }
+  .sidebar a.on { background:var(--line); color:var(--info); }
+  .sidebar .bottom { margin-top:auto; color:#f43f5e; }
+  .sidebar .bottom:hover { background:#f43f5e; color:#fff; }
+  .tip { position:absolute; left:56px; padding:4px 10px; border-radius:6px; background:#283044; color:#eef0ff;
+         font-size:11px; font-weight:600; white-space:nowrap; opacity:0; pointer-events:none; transition:opacity .15s;
+         box-shadow:0 4px 8px rgba(0,0,0,.15); }
+  .sidebar a:hover .tip, .sidebar button:hover .tip { opacity:1; }
+
+  @media (max-width:768px) { .user-btn .utext, .pill.dev { display:none; } }
+  .page-head { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:16px; flex-wrap:wrap; }
+  h1 { font-size:24px; margin:0; letter-spacing:-.01em; }
+  .subhead { color:var(--muted); font-size:13px; margin-top:2px; }
+  .count-pill { padding:4px 10px; border-radius:999px; background:var(--pill); color:var(--info); font-size:12px; font-weight:600; }
+  .search-box { width:100%; padding:11px 14px; border:1px solid rgba(196,198,213,.55); border-radius:12px;
+                background:var(--card); color:var(--text); font:inherit; outline:none; }
+  .search-box:focus { border-color:var(--info); box-shadow:0 0 0 3px rgba(34,79,190,.12); }
+  .tabs { display:flex; gap:8px; margin:14px 0 16px; flex-wrap:wrap; }
+  .tabs button { padding:7px 14px; border:0; border-radius:999px; background:var(--pill);
+                 color:#434653; font:inherit; font-size:13px; font-weight:500; cursor:pointer; transition:.15s; }
+  .tabs button:hover { background:#dce3ff; }
+  .tabs button.on { background:var(--info); color:#fff; }
+  .list { background:var(--card); border:1px solid rgba(196,198,213,.35); border-radius:14px;
+          box-shadow:0 1px 4px rgba(0,0,0,.03); overflow:hidden; }
+  .row { display:flex; align-items:center; gap:12px; padding:13px 16px; border-bottom:1px solid var(--line); }
+  .row:last-child { border-bottom:0; }
+  .dot { width:10px; height:10px; border-radius:50%; flex:none; }
+  .dot.ok { background:var(--ok); } .dot.bad { background:var(--bad); } .dot.info { background:var(--info); }
+  .main { flex:1; min-width:0; }
+  .title { font-weight:600; word-break:break-word; }
+  .sub { color:var(--muted); font-size:12.5px; margin-top:2px; }
+  .time { color:var(--muted); font-size:12.5px; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .row.alert .title { color:var(--bad); }
+  .empty { padding:44px 16px; text-align:center; color:var(--muted); display:none; }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <div class="logo"><svg viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><rect x="9" y="11" width="6" height="5" rx="1"/><path d="M10 11V9.5a2 2 0 0 1 4 0V11"/></svg></div>
+    <div><b>Smart Door</b><small>IoT Access Hub</small></div>
+  </div>
+  <div class="right">
+    <span class="pill dev"><span class="status-dot" id="hdr-dot"></span><span>ESP32-S3-CAM</span><span id="hdr-status" style="color:var(--muted)">…</span></span>
+    <div class="lang-switch">
+      <button type="button" data-lang="en">EN</button>
+      <button type="button" data-lang="vi" class="on">VI</button>
+    </div>
+    <div class="sep"></div>
+    <div class="user-wrap" id="top-user-wrapper">
+      <button type="button" class="user-btn" id="top-user-btn">
+        <div class="avatar"><svg viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></div>
+        <div class="utext">
+          <b class="user-name-display" id="hdr-name">…</b>
+          <small data-i18n="user_role">Quản trị viên / Chủ nhà</small>
+        </div>
+        <svg class="chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+      </button>
+      <div class="user-menu hidden" id="top-user-menu">
+        <div class="menu-head">
+          <div class="avatar"><svg viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></div>
+          <div class="meta">
+            <b class="user-name-display">…</b>
+            <small id="top-user-email">…</small>
+            <span class="role-badge" data-i18n="user_role">Quản trị viên / Chủ nhà</span>
+          </div>
+        </div>
+        <div class="menu-links">
+          <a href="/"><svg viewBox="0 0 24 24"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span data-i18n="nav_home">Trang chủ</span></a>
+          <a href="/control"><svg viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span data-i18n="nav_lock">Điều khiển khóa</span></a>
+          <a href="/faces"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 11.5h.01"/><path d="M14.5 11.5h.01"/><path d="M5.5 7.5c2 2.2 5.5 2.5 8.5 1 1.5-.8 2.8-2 3.5-3.2"/></svg><span data-i18n="nav_faces">Quản lý khuôn mặt</span></a>
+          <a href="/history"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg><span data-i18n="nav_history">Lịch sử hoạt động</span></a>
+          <a href="/settings"><svg viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg><span data-i18n="nav_settings">Cài đặt</span></a>
+        </div>
+        <div class="menu-logout">
+          <button type="button" class="app-logout-btn"><svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg><span data-i18n="menu_logout">Đăng xuất / Logout</span></button>
+        </div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<nav class="sidebar">
+  <a href="/" title="Trang chủ"><svg viewBox="0 0 24 24"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span class="tip" data-i18n="nav_home">Trang chủ</span></a>
+  <a href="/control" title="Điều khiển khóa"><svg viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg><span class="tip" data-i18n="nav_lock">Điều khiển khóa</span></a>
+  <a href="/faces" title="Quản lý khuôn mặt"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 11.5h.01"/><path d="M14.5 11.5h.01"/><path d="M5.5 7.5c2 2.2 5.5 2.5 8.5 1 1.5-.8 2.8-2 3.5-3.2"/></svg><span class="tip" data-i18n="nav_faces">Quản lý khuôn mặt</span></a>
+  <a href="/history" class="on" aria-current="page" title="Lịch sử hoạt động"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg><span class="tip" data-i18n="nav_history">Lịch sử hoạt động</span></a>
+  <a href="/settings" title="Cài đặt"><svg viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg><span class="tip" data-i18n="nav_settings">Cài đặt</span></a>
+  <button type="button" class="bottom app-logout-btn" title="Đăng xuất"><svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg><span class="tip" data-i18n="logout">Đăng xuất</span></button>
+</nav>
+
+<div class="wrap">
+  <div class="page-head">
+    <div>
+      <h1 data-i18n="title">Lịch sử hoạt động</h1>
+      <div class="subhead" data-i18n="subtitle">Theo dõi sự kiện nhận diện, mở khóa cửa và trạng thái hệ thống theo thời gian thực.</div>
+    </div>
+    <span class="count-pill" id="count-pill">0</span>
+  </div>
+
+  <input class="search-box" id="q" data-i18n-ph="search_ph" placeholder="Tìm theo tên hoặc sự kiện...">
+
+  <div class="tabs" id="tabs">
+    <button type="button" class="on" data-cat="all" data-i18n="tab_all">Tất cả</button>
+    <button type="button" data-cat="face" data-i18n="tab_face">Khuôn mặt</button>
+    <button type="button" data-cat="unknown" data-i18n="tab_unknown">Người lạ</button>
+    <button type="button" data-cat="door" data-i18n="tab_door">Cửa &amp; PIN</button>
+    <button type="button" data-cat="system" data-i18n="tab_system">Hệ thống</button>
+  </div>
+
+  <div class="list" id="list"></div>
+  <div class="empty" id="empty" data-i18n="empty">Không có bản ghi phù hợp</div>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js";
+import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js";
+import { getFirestore, collection, doc, onSnapshot, query, orderBy, limit } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
+import { firebaseConfig } from "/static/firebase_config.js";
+
+const $ = (id) => document.getElementById(id);
+
+const T = {
+  vi: {
+    title:"Lịch sử hoạt động", subtitle:"Theo dõi sự kiện nhận diện, mở khóa cửa và trạng thái hệ thống theo thời gian thực.",
+    nav_home:"Trang chủ", nav_lock:"Điều khiển khóa", nav_faces:"Quản lý khuôn mặt", nav_history:"Lịch sử hoạt động", nav_settings:"Cài đặt",
+    user_role:"Quản trị viên / Chủ nhà", logout:"Đăng xuất", menu_logout:"Đăng xuất / Logout", logout_confirm:"Bạn có chắc chắn muốn đăng xuất?",
+    search_ph:"Tìm theo tên hoặc sự kiện...", tab_all:"Tất cả", tab_face:"Khuôn mặt", tab_unknown:"Người lạ", tab_door:"Cửa & PIN", tab_system:"Hệ thống",
+    empty:"Không có bản ghi phù hợp", records:"bản ghi", online:"Online", offline:"Offline", server_lost:"Mất kết nối"
+  },
+  en: {
+    title:"Activity History", subtitle:"Real-time monitoring of face recognition, door lock events and system status.",
+    nav_home:"Dashboard", nav_lock:"Lock Control", nav_faces:"Face Management", nav_history:"Activity History", nav_settings:"Settings",
+    user_role:"Admin / Homeowner", logout:"Log out", menu_logout:"Log out / Đăng xuất", logout_confirm:"Are you sure you want to log out?",
+    search_ph:"Search by name or event...", tab_all:"All", tab_face:"Faces", tab_unknown:"Strangers", tab_door:"Door & PIN", tab_system:"System",
+    empty:"No matching records", records:"records", online:"Online", offline:"Offline", server_lost:"Server lost"
+  }
+};
+let lang = "vi";
+try { const s = localStorage.getItem("smartdoor_lang"); if (s === "en" || s === "vi") lang = s; } catch (e) {}
+const t = (k) => (T[lang] && T[lang][k]) || k;
+
+let auth = null, db = null, currentUser = null;
+let logs = [], cat = "all", pollTimer = null, eventsUnsub = null, deviceUnsub = null, userUnsub = null;
+
+try {
+  const app = initializeApp(firebaseConfig);
+  auth = getAuth(app);
+  db = getFirestore(app);
+} catch (e) { console.error("Firebase init error:", e); }
+
+async function authHeaders() {
+  if (!currentUser) throw new Error("not signed in");
+  return { "Authorization": "Bearer " + await currentUser.getIdToken(), "Content-Type": "application/json" };
+}
+
+function escapeHtml(s) {
+  return String(s || "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+}
+
+function classifyMessage(msg, timeStr = "") {
+  const m = String(msg || "");
+  if (m.includes("NGƯỜI LẠ") || (m.includes("CẢNH BÁO") && m.includes("lạ"))) {
+    return { time: timeStr, cat: "unknown", kind: "bad", title: m, sub: lang === "en" ? "Security alert" : "Cảnh báo an ninh", alert: true };
+  }
+  if (m.includes("NGƯỜI QUEN")) {
+    return { time: timeStr, cat: "face", kind: "ok", title: m, sub: lang === "en" ? "Face recognition" : "Nhận diện khuôn mặt", alert: false };
+  }
+  if (m.includes("sai") || m.includes("3 lần")) {
+    return { time: timeStr, cat: "door", kind: "bad", title: m, sub: lang === "en" ? "PIN / Door security" : "Bảo mật cửa & PIN", alert: true };
+  }
+  if (m.includes("cửa") || m.includes("PIN") || m.includes("mật khẩu") || m.includes("DOOR")) {
+    return { time: timeStr, cat: "door", kind: "ok", title: m, sub: lang === "en" ? "Door & PIN access" : "Điều khiển cửa & PIN", alert: false };
+  }
+  return { time: timeStr, cat: "system", kind: "info", title: m, sub: lang === "en" ? "System event" : "Sự kiện hệ thống", alert: false };
+}
+
+function applyLang() {
+  document.documentElement.lang = lang;
+  document.querySelectorAll("[data-i18n]").forEach(el => { el.textContent = t(el.getAttribute("data-i18n")); });
+  document.querySelectorAll("[data-i18n-ph]").forEach(el => { el.placeholder = t(el.getAttribute("data-i18n-ph")); });
+  document.querySelectorAll("[data-lang]").forEach(b => { b.classList.toggle("on", b.getAttribute("data-lang") === lang); });
+  render();
+}
+document.querySelectorAll("[data-lang]").forEach(b => b.addEventListener("click", () => {
+  lang = b.getAttribute("data-lang");
+  try { localStorage.setItem("smartdoor_lang", lang); } catch (e) {}
+  applyLang();
+}));
+
+function render() {
+  const s = $("q").value.toLowerCase().trim();
+  const items = logs.filter(l =>
+    (cat === "all" || l.cat === cat) &&
+    (!s || (l.title + " " + l.sub + " " + l.time).toLowerCase().includes(s))
+  );
+  $("count-pill").textContent = items.length + " " + t("records");
+  $("list").innerHTML = items.map(l => `
+    <div class="row ${l.alert ? "alert" : ""}">
+      <span class="dot ${escapeHtml(l.kind)}"></span>
+      <div class="main">
+        <div class="title">${escapeHtml(l.title)}</div>
+        <div class="sub">${escapeHtml(l.sub)}</div>
+      </div>
+      <span class="time">${escapeHtml(l.time)}</span>
+    </div>`).join("");
+  $("empty").style.display = items.length ? "none" : "block";
+}
+
+$("tabs").addEventListener("click", (e) => {
+  if (e.target.tagName !== "BUTTON") return;
+  document.querySelectorAll("#tabs button").forEach(b => b.classList.remove("on"));
+  e.target.classList.add("on");
+  cat = e.target.dataset.cat;
+  render();
+});
+$("q").addEventListener("input", render);
+
+function setDeviceHeader(online, lost = false) {
+  const dot = $("hdr-dot"), st = $("hdr-status");
+  if (lost) {
+    dot.className = "status-dot off";
+    st.textContent = "• " + t("server_lost");
+  } else {
+    dot.className = "status-dot " + (online ? "on" : "off");
+    st.textContent = "• " + (online ? t("online") : t("offline"));
+  }
+}
+
+async function fetchLogsAndState() {
+  if (!currentUser) return;
+  try {
+    const [rLogs, rState] = await Promise.all([
+      fetch("/api/logs", { headers: await authHeaders() }),
+      fetch("/api/state", { headers: await authHeaders() })
+    ]);
+    if (rLogs.status === 401 || rState.status === 401) { await logout(false); return; }
+    if (rLogs.ok) {
+      const data = await rLogs.json();
+      if (Array.isArray(data.items) && (!eventsUnsub || logs.length === 0)) {
+        logs = data.items;
+        render();
+      }
+    }
+    if (rState.ok) {
+      const st = await rState.json();
+      setDeviceHeader(!!st.online, false);
+    }
+  } catch (e) {
+    setDeviceHeader(false, true);
+  }
+}
+
+function watchEvents() {
+  if (eventsUnsub) eventsUnsub();
+  if (!db) return;
+  const q = query(collection(db, "events"), orderBy("created_at", "desc"), limit(100));
+  eventsUnsub = onSnapshot(q, (snap) => {
+    if (snap.empty) return;
+    const arr = [];
+    snap.forEach((docSnap) => {
+      const d = docSnap.data() || {};
+      if (!d.message) return;
+      let ts = d.time || "";
+      if (d.created_at && d.created_at.toDate) {
+        const dt = d.created_at.toDate();
+        ts = dt.toLocaleDateString("vi-VN") + " " + dt.toTimeString().split(" ")[0];
+      }
+      arr.push(classifyMessage(d.message, ts));
+    });
+    if (arr.length) {
+      logs = arr;
+      render();
+    }
+  }, (err) => console.warn("Firestore events error:", err));
+}
+
+function watchDevice() {
+  if (deviceUnsub) deviceUnsub();
+  if (!db) return;
+  deviceUnsub = onSnapshot(doc(db, "devices", "esp32s3"), (snap) => {
+    if (!snap.exists()) return;
+    const d = snap.data() || {};
+    if (typeof d.online === "boolean") setDeviceHeader(d.online, false);
+  });
+}
+
+function applyUserInfo(nameText, emailText) {
+  document.querySelectorAll(".user-name-display").forEach(el => { el.textContent = nameText; });
+  $("top-user-email").textContent = emailText;
+}
+
+function watchUser(user) {
+  if (userUnsub) userUnsub();
+  if (!db || !user?.uid) return;
+  userUnsub = onSnapshot(doc(db, "users", user.uid), (snap) => {
+    if (!snap.exists()) return;
+    const d = snap.data() || {};
+    applyUserInfo(d.display_name || user.displayName || user.email || "Nguyễn Vũ Thanh", d.email || user.email || "admin@smartdoor.local");
+  });
+}
+
+const topUserBtn = $("top-user-btn"), topUserMenu = $("top-user-menu");
+if (topUserBtn && topUserMenu) {
+  topUserBtn.addEventListener("click", (e) => { e.stopPropagation(); topUserMenu.classList.toggle("hidden"); });
+  document.addEventListener("click", (e) => {
+    if (!topUserMenu.contains(e.target) && !topUserBtn.contains(e.target)) topUserMenu.classList.add("hidden");
+  });
+}
+
+async function logout(confirmFirst = true) {
+  if (confirmFirst && !confirm(t("logout_confirm"))) return;
+  document.cookie = "smartdoor_token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 UTC";
+  if (auth) { try { await signOut(auth); } catch (e) {} }
+  window.location.replace("/login");
+}
+document.querySelectorAll(".app-logout-btn").forEach(b => b.addEventListener("click", () => logout(true)));
+
+if (auth) {
+  onAuthStateChanged(auth, async (user) => {
+    currentUser = user;
+    if (!user) {
+      if (pollTimer) clearInterval(pollTimer);
+      if (eventsUnsub) { eventsUnsub(); eventsUnsub = null; }
+      if (deviceUnsub) { deviceUnsub(); deviceUnsub = null; }
+      if (userUnsub) { userUnsub(); userUnsub = null; }
+      document.cookie = "smartdoor_token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 UTC";
+      window.location.replace("/login");
+      return;
+    }
+    try {
+      const idToken = await user.getIdToken();
+      document.cookie = "smartdoor_token=" + encodeURIComponent(idToken) + "; path=/; max-age=86400; SameSite=Lax";
+    } catch (e) {}
+    applyUserInfo(user.displayName || user.email || "Nguyễn Vũ Thanh", user.email || "admin@smartdoor.local");
+    fetchLogsAndState();
+    watchEvents();
+    watchDevice();
+    watchUser(user);
+    if (!pollTimer) pollTimer = setInterval(fetchLogsAndState, 3000);
+  });
+}
+
+window.addEventListener("storage", (e) => {
+  if (e.key === "smartdoor_lang" && (e.newValue === "en" || e.newValue === "vi") && e.newValue !== lang) {
+    lang = e.newValue;
+    applyLang();
+  }
+});
+applyLang();
+</script>
+</body>
+</html>

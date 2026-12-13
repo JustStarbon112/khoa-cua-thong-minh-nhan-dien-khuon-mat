@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quản lý khuôn mặt</title>
+<style>
+  :root { --bg:#fff; --text:#1c2230; --muted:#6b7280; --line:#e5e7eb;
+          --ok:#0f9d6b; --bad:#d32f33; --info:#3b5fd0; --pill:#eef0f6; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:64px 0 0 64px; background:var(--bg); color:var(--text);
+         font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.8;
+        stroke-linecap:round; stroke-linejoin:round; flex:none; }
+  .wrap { max-width:960px; margin:0 auto; padding:24px 16px; }
+
+  /* topbar + sidebar */
+  .topbar { position:fixed; top:0; left:0; right:0; height:64px; z-index:10; background:#fff;
+            border-bottom:1px solid var(--line); display:flex; align-items:center;
+            justify-content:space-between; padding:0 24px; }
+  .brand, .right, .user { display:flex; align-items:center; gap:12px; }
+  .logo { width:40px; height:40px; border-radius:10px; background:var(--info); color:#fff;
+          display:flex; align-items:center; justify-content:center; }
+  .brand b, .user b { display:block; line-height:1.2; }
+  .brand small, .user small { color:var(--muted); font-size:12px; }
+  .pill { padding:6px 12px; border-radius:999px; background:var(--pill); font-size:13px; }
+  .online { color:var(--ok); }
+  .online::before { content:""; display:inline-block; width:8px; height:8px; margin-right:6px;
+                    border-radius:50%; background:var(--ok); }
+  .avatar { width:34px; height:34px; border-radius:50%; background:var(--info); color:#fff;
+            display:flex; align-items:center; justify-content:center; }
+  .avatar svg { width:18px; height:18px; }
+  .sidebar { position:fixed; top:64px; left:0; bottom:0; width:64px; background:#fff;
+             border-right:1px solid var(--line); display:flex; flex-direction:column;
+             align-items:center; padding:16px 0; gap:8px; }
+  .sidebar a { width:44px; height:44px; border-radius:10px; display:flex; align-items:center;
+               justify-content:center; color:var(--muted); }
+  .sidebar a:hover { background:var(--pill); color:var(--text); }
+  .sidebar a.on { background:#e2e7ff; color:var(--info); }
+  .sidebar .bottom { margin-top:auto; }
+  @media (max-width:640px) { .user div, .pill.hide { display:none; } }
+
+  /* page */
+  .head { display:flex; justify-content:space-between; align-items:center; gap:12px;
+          flex-wrap:wrap; margin-bottom:8px; }
+  h1 { font-size:22px; margin:0; }
+  .tools { display:flex; gap:8px; }
+  input { padding:9px 12px; border:1px solid var(--line); border-radius:8px; font:inherit;
+          color:var(--text); background:#fff; min-width:200px; }
+  button { font:inherit; cursor:pointer; border:0; border-radius:8px; padding:9px 14px; }
+  .primary { background:var(--info); color:#fff; }
+  .info { color:var(--muted); margin:0 0 20px; }
+  .info b { color:var(--text); }
+
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:16px; }
+  .card { border:1px solid var(--line); border-radius:12px; padding:16px; }
+  .top { display:flex; align-items:center; gap:12px; margin-bottom:12px; }
+  .face { width:48px; height:48px; border-radius:50%; background:var(--pill); color:var(--info);
+          display:flex; align-items:center; justify-content:center; font-weight:700; }
+  .name { font-weight:600; }
+  .role { color:var(--muted); font-size:13px; }
+  .badge { margin-left:auto; padding:2px 10px; border-radius:999px; font-size:12px;
+           background:#dcf5ea; color:var(--ok); }
+  .badge.limited { background:var(--pill); color:var(--muted); }
+  .conf { display:flex; justify-content:space-between; font-size:13px; color:var(--muted); }
+  .conf b { color:var(--text); }
+  .bar { height:6px; border-radius:3px; background:var(--pill); margin:6px 0 14px; overflow:hidden; }
+  .bar i { display:block; height:100%; background:var(--ok); }
+  .actions { display:flex; justify-content:space-between; }
+  .actions button { background:var(--pill); color:var(--text); padding:6px 12px; }
+  .actions .del { background:none; color:var(--bad); }
+  .empty { padding:40px; text-align:center; color:var(--muted); display:none; }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <div class="logo"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><rect x="9.5" y="11" width="5" height="4" rx="1"/></svg></div>
+    <div><b>Smart Door</b><small>IoT Access Hub</small></div>
+  </div>
+  <div class="right">
+    <span class="pill online">ESP32-S3-CAM · Online</span>
+    <span class="pill hide">Dashboard</span>
+    <div class="user">
+      <div class="avatar"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg></div>
+      <div><b>Nguyễn Vũ Thanh</b><small>Quản trị viên / Chủ nhà</small></div>
+    </div>
+  </div>
+</header>
+
+<nav class="sidebar">
+  <a href="#" title="Trang chủ"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M5 10v10h14V10"/></svg></a>
+  <a href="#" title="Điều khiển khóa"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 017.5-2"/></svg></a>
+  <a href="#" class="on" title="Quản lý khuôn mặt"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 10v1M15 10v1M9 15c1.5 1.5 4.5 1.5 6 0"/></svg></a>
+  <a href="#" title="Lịch sử hoạt động"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 109-9 9 9 0 00-6.4 2.6L3 8M3 3v5h5M12 7v5l3 2"/></svg></a>
+  <a href="#" title="Cài đặt" class="bottom"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></a>
+</nav>
+
+<div class="wrap">
+  <div class="head">
+    <h1>Quản lý khuôn mặt</h1>
+    <div class="tools">
+      <input id="q" placeholder="Tìm hồ sơ...">
+      <button class="primary" id="add">+ Thêm khuôn mặt</button>
+    </div>
+  </div>
+  <p class="info" id="info"></p>
+
+  <div class="grid" id="grid"></div>
+  <div class="empty" id="empty">Không có hồ sơ phù hợp</div>
+</div>
+
+<script>
+  // Thay mảng này bằng dữ liệu từ API khi nối với Flask (app_train.py)
+  let faces = [
+    { name:"Nguyen Van Thanh", role:"Admin / Chủ nhà", conf:99.4, active:true,  last:"18 phút trước" },
+    { name:"Tran Thi Mai",     role:"Thành viên gia đình", conf:98.7, active:true,  last:"2 giờ trước" },
+    { name:"Le Van Dat",       role:"Khách (hết hạn sau 3 ngày)", conf:97.2, active:false, last:"Hôm qua" }
+  ];
+  const CAPACITY = 20, THRESHOLD = 0.78;
+  const grid = document.getElementById('grid');
+  const empty = document.getElementById('empty');
+  const q = document.getElementById('q');
+
+  function initials(n) { return n.split(' ').slice(-2).map(w => w[0]).join('').toUpperCase(); }
+
+  function render() {
+    const s = q.value.toLowerCase().trim();
+    const items = faces.map((f, i) => ({ f, i })).filter(x => !s || x.f.name.toLowerCase().includes(s));
+    grid.innerHTML = items.map(({ f, i }) => `
+      <div class="card">
+        <div class="top">
+          <div class="face">${initials(f.name)}</div>
+          <div><div class="name">${f.name}</div><div class="role">${f.role}</div></div>
+          <span class="badge ${f.active ? '' : 'limited'}">${f.active ? 'Hoạt động' : 'Giới hạn'}</span>
+        </div>
+        <div class="conf"><span>Độ khớp</span><b>${f.conf}%</b></div>
+        <div class="bar"><i style="width:${f.conf}%"></i></div>
+        <div class="conf" style="margin-bottom:14px"><span>Mở khóa gần nhất</span><span>${f.last}</span></div>
+        <div class="actions">
+          <button onclick="rename(${i})">Sửa tên</button>
+          <button class="del" onclick="remove(${i})">Xóa</button>
+        </div>
+      </div>`).join('');
+    empty.style.display = items.length ? 'none' : 'block';
+    document.getElementById('info').innerHTML =
+      `<b>${faces.length}</b> / ${CAPACITY} khuôn mặt · Ngưỡng nhận diện: ${THRESHOLD}`;
+  }
+
+  function rename(i) {
+    const n = prompt('Tên mới:', faces[i].name);
+    if (n && n.trim()) { faces[i].name = n.trim(); render(); }
+  }
+  function remove(i) {
+    if (confirm('Xóa ' + faces[i].name + '?')) { faces.splice(i, 1); render(); }
+  }
+  document.getElementById('add').onclick = () => {
+    if (faces.length >= CAPACITY) return alert('Đã đầy bộ nhớ khuôn mặt');
+    const n = prompt('Tên người mới:');
+    if (n && n.trim()) {
+      faces.push({ name:n.trim(), role:"Chưa phân quyền", conf:0, active:true, last:"Chưa có" });
+      render();
+    }
+  };
+  q.addEventListener('input', render);
+  render();
+</script>
+</body>
+</html>

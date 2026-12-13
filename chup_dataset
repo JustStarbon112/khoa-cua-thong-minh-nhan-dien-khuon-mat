@@ -1,0 +1,178 @@
+# -*- coding: utf-8 -*-
+"""Chụp, phát hiện và lưu ảnh crop khuôn mặt vào dataset.
+
+Cấu trúc lưu:
+    dataset/KNOWN/<ten_nguoi>/<ten_nguoi>_<timestamp>.jpg
+    dataset/UNKNOWN/<ten_nguoi>/<ten_nguoi>_<timestamp>.jpg
+
+Chạy tương tác:       python chup_dataset
+Tự chụp ngay 30 ảnh:  python chup_dataset --label KNOWN --auto --count 30
+
+Phím khi xem camera:
+    c = lưu 1 ảnh KNOWN       u = lưu 1 ảnh UNKNOWN
+    k = chọn nhãn tự động KNOWN   l = chọn nhãn tự động UNKNOWN
+    a = bắt đầu chụp tự động số ảnh đã cấu hình   q = thoát
+
+Chỉ ảnh khuôn mặt đã crop 160x160 mới được lưu. Nếu không tìm thấy mặt,
+chương trình bỏ qua khung hình đó và không lưu ảnh toàn cảnh.
+"""
+from __future__ import annotations
+
+import argparse
+import re
+import time
+from pathlib import Path
+
+import cv2
+
+from khuon_mat import (
+    IP_CAM,
+    KICH_THUOC_LUU,
+    Camera,
+    cat_mat,
+    mat_lon_nhat,
+    tien_xu_ly,
+    tim_mat,
+)
+
+
+ROOT = Path(__file__).resolve().parent
+DATASET_DIR = ROOT / "dataset"
+
+
+def parse_args():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--name", help="Tên/mã người; bỏ trống để nhập khi chạy")
+    parser.add_argument("--label", choices=("KNOWN", "UNKNOWN"), default="KNOWN",
+                        help="Nhãn chụp tự động ban đầu (mặc định: KNOWN)")
+    parser.add_argument("--camera-ip", default=IP_CAM, help=f"IP ESP32-CAM (mặc định: {IP_CAM})")
+    parser.add_argument("--count", type=int, default=30, help="Số ảnh cho mỗi đợt tự chụp (mặc định: 30)")
+    parser.add_argument("--interval", type=float, default=0.8,
+                        help="Khoảng cách tối thiểu giữa hai ảnh tự chụp, giây (mặc định: 0.8)")
+    parser.add_argument("--auto", action="store_true", help="Bắt đầu tự chụp ngay khi chạy")
+    return parser.parse_args()
+
+
+def safe_person_name(value: str) -> str:
+    name = re.sub(r"[^\w.-]+", "_", value.strip(), flags=re.UNICODE).strip(" ._")
+    return name or "person_unknown"
+
+
+def save_face(label: str, person: str, face) -> Path:
+    """Lưu crop bằng OpenCV để hỗ trợ đường dẫn Windows có dấu."""
+    folder = DATASET_DIR / label / person
+    folder.mkdir(parents=True, exist_ok=True)
+    timestamp = time.time_ns() // 1_000_000
+    path = folder / f"{person}_{timestamp}.jpg"
+    suffix = 1
+    while path.exists():
+        path = folder / f"{person}_{timestamp}_{suffix}.jpg"
+        suffix += 1
+
+    ok, encoded = cv2.imencode(".jpg", face, [int(cv2.IMWRITE_JPEG_QUALITY), 95])
+    if not ok:
+        raise RuntimeError("OpenCV không mã hóa được ảnh khuôn mặt.")
+    encoded.tofile(str(path))
+    return path
+
+
+def main() -> int:
+    args = parse_args()
+    if args.count < 1:
+        raise SystemExit("--count phải lớn hơn 0.")
+    if args.interval < 0:
+        raise SystemExit("--interval không được âm.")
+
+    raw_name = args.name if args.name is not None else input("Nhập tên/mã người: ")
+    person = safe_person_name(raw_name)
+    label_auto = args.label
+    remaining = args.count if args.auto else 0
+    last_auto_capture = 0.0
+    counts = {"KNOWN": 0, "UNKNOWN": 0}
+
+    print(f"Lưu ảnh vào: {DATASET_DIR / label_auto / person}")
+    print("Phím: c=KNOWN, u=UNKNOWN, k/l=chọn nhãn tự động, a=tự chụp, q=thoát")
+    print("Chương trình chỉ lưu crop khuôn mặt 160x160; không thấy mặt thì bỏ qua.")
+    print(f"Đang kết nối camera: http://{args.camera_ip}/capture")
+
+    camera = Camera(ip=args.camera_ip)
+    try:
+        while True:
+            frame = camera.lay()
+            if frame is None:
+                if cv2.waitKey(50) & 0xFF == ord("q"):
+                    break
+                continue
+
+            preview = frame.copy()
+            faces = tim_mat(frame)
+            largest = mat_lon_nhat(faces)
+            face_crop = None
+
+            for box in faces:
+                x, y, w, h = box
+                color = (0, 255, 0) if box == largest else (0, 165, 255)
+                cv2.rectangle(preview, (x, y), (x + w, y + h), color, 2)
+
+            if largest is not None:
+                face_crop = cat_mat(frame, largest, kich_thuoc=KICH_THUOC_LUU)
+                cv2.imshow("Crop khuon mat - input HOG", tien_xu_ly(face_crop))
+            else:
+                cv2.imshow("Crop khuon mat - input HOG", cv2.cvtColor(
+                    cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY), cv2.COLOR_GRAY2BGR
+                ))
+
+            text = (f"Faces: {len(faces)} | KNOWN: {counts['KNOWN']} | "
+                    f"UNKNOWN: {counts['UNKNOWN']} | Auto: {label_auto}")
+            if remaining:
+                text += f" | con {remaining} anh"
+            cv2.putText(preview, text, (10, 25), cv2.FONT_HERSHEY_SIMPLEX,
+                        0.58, (255, 255, 255), 2)
+            cv2.imshow("ESP32-S3-CAM - chup dataset", preview)
+
+            now = time.monotonic()
+            if remaining and face_crop is not None and now - last_auto_capture >= args.interval:
+                try:
+                    saved = save_face(label_auto, person, face_crop)
+                    counts[label_auto] += 1
+                    remaining -= 1
+                    last_auto_capture = now
+                    print(f"Đã lưu {label_auto}: {saved}")
+                except Exception as exc:
+                    print(f"Lỗi lưu ảnh: {type(exc).__name__}: {exc}")
+                    remaining = 0
+
+            key = cv2.waitKey(30) & 0xFF
+            if key == ord("q"):
+                break
+            if key in (ord("c"), ord("u")):
+                if face_crop is None:
+                    print("Không tìm thấy mặt; chưa lưu ảnh.")
+                    continue
+                label = "KNOWN" if key == ord("c") else "UNKNOWN"
+                try:
+                    saved = save_face(label, person, face_crop)
+                    counts[label] += 1
+                    print(f"Đã lưu {label}: {saved}")
+                except Exception as exc:
+                    print(f"Lỗi lưu ảnh: {type(exc).__name__}: {exc}")
+            elif key == ord("k"):
+                label_auto = "KNOWN"
+                print(f"Đã chọn tự chụp KNOWN/{person}.")
+            elif key == ord("l"):
+                label_auto = "UNKNOWN"
+                print(f"Đã chọn tự chụp UNKNOWN/{person}.")
+            elif key == ord("a"):
+                remaining = args.count
+                last_auto_capture = 0.0
+                print(f"Bắt đầu tự chụp {remaining} ảnh {label_auto}/{person}.")
+    finally:
+        camera.dung()
+        cv2.destroyAllWindows()
+
+    print(f"Hoàn tất: KNOWN={counts['KNOWN']}, UNKNOWN={counts['UNKNOWN']}.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
